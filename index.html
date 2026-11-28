@@ -1274,7 +1274,7 @@
           <div class="tut-key">RIGHT STICK<br>ATTACKS ONLY<br>(B / C / L)</div>
           <div>
             <div class="tut-name">Right Stick — Attack Moves Only</div>
-            <div class="tut-desc">Right touchscreen/controller stick is dedicated purely to fast ground-pound attacks! Flick Down (or press B / C / L) for an instant Butt Slam, and flick Left / Right / Up (or Q / E / V) for the Corkscrew, Lucha Vault and Meteora Flip slams — all unlocked from the very first stage! Tap Up / LB-LT again mid-slam to Fart-Jet it into reverse and save yourself from spikes. Every stage's goal arch is sealed by a LUCHA LOCK: read the rune row and hit that exact combo — one wrong slam resets the sequence!</div>
+            <div class="tut-desc">Right touchscreen/controller stick is dedicated purely to fast ground-pound attacks! Flick Down (or press B / C / L) for an instant Butt Slam, and flick Left / Right / Up (or Q / E / V) for the Corkscrew, Lucha Vault and Meteora Flip slams — all unlocked from the very first stage! Tap Up / LB-LT again mid-slam to Fart-Jet it into reverse and save yourself from spikes. Every stage's goal arch is sealed by a LUCHA LOCK: the runes are the order you shattered the shielded foes — hit that exact combo, and one wrong slam resets it!</div>
           </div>
         </div>
         <div class="tut-row">
@@ -5310,9 +5310,11 @@
   ];
 
   /* =========================================================================
-   * LUCHA LOCKS — every stage seals its goal with a fixed, exact slam combo.
-   * One wrong move resets the sequence, so the exit can't be brute-forced by
-   * spamming attacks: read the runes on the arch, then hit them in order.
+   * LUCHA LOCKS — every stage seals its goal with an exact slam combo.
+   * From the moment a stage holds 2+ shielded foes, the combo is the order you
+   * actually shattered those shields (a puzzle you play, not a table you read);
+   * early stages fall back to the fixed table below. One wrong move resets the
+   * sequence, so the exit can't be brute-forced by spamming attacks.
    * ========================================================================= */
   const LUCHA_MOVES = {
     butt:      { glyph: '▼', name: 'BUTT SLAM' },
@@ -7836,7 +7838,7 @@
 
       // Slam-gate badge: teaches which move cracks this foe
       if (e.gate) {
-        const glyph = e.gate === 'corkscrew' ? '↺' : (e.gate === 'vault' ? '↷' : '★');
+        const glyph = (LUCHA_MOVES[e.gate] || { glyph: '★' }).glyph;
         const col = e.gate === 'corkscrew' ? '#f87171' : (e.gate === 'vault' ? '#fbbf24' : '#c084fc');
         ctx.save();
         ctx.translate(0, -e.h - 30);
@@ -8450,6 +8452,7 @@
     damageTaken: 0,
     deflectCount: 0,
     cratesSmashed: 0,
+    gateBreaks: [], // gate types shattered this stage, in order — becomes the arch's rune combo
     lastResult: null,
     bossRush: { active: false, round: 0, totalTime: 0, totalScore: 0, totalDamage: 0, maxCombo: 0 },
     endless: { active: false, wave: 0, score: 0, time: 0, maxCombo: 0, damage: 0 },
@@ -8541,6 +8544,7 @@
       this.combo = 0;
       this.comboTimer = 0;
       this.maxCombo = 0;
+      this.gateBreaks = [];
       this.damageTaken = 0;
       this.deflectCount = 0;
       this.cratesSmashed = 0;
@@ -9878,6 +9882,17 @@
       this.spawnImpactRing(ecx, ecy, 54, '#fde047', 4);
       if (e.hp <= 0) {
         e.dead = true;
+        // Shield-order puzzle: the arch's rune combo is the order these shields broke.
+        if (e.gate) {
+          this.gateBreaks.push(e.gate);
+          const pz = this.lvl.puzzle;
+          if (pz && !pz.finisher && !pz.solved && pz.progress === 0 && this.gateBreaks.length >= 2) {
+            pz.seq = this.gateBreaks.slice();
+            pz.name = 'SHIELD ORDER';
+          }
+          const gateGlyph = (LUCHA_MOVES[e.gate] || { glyph: '★' }).glyph;
+          Input.showFeedback(`SHIELD SHATTERED — ${gateGlyph} RUNE BOUND TO THE ARCH!`);
+        }
         this.addScore(250, true);
         this.hitstop = Math.max(this.hitstop, 0.044);
         this.shake = Math.max(this.shake, 11);
