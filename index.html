@@ -124,6 +124,46 @@
   .hud-foes b { font-size: 13px; line-height: 1; color: #fb923c; letter-spacing: 0.02em; }
   .hud-foes.clear { color: #86efac; }
   .hud-foes.clear b { color: #4ade80; }
+
+  /* Lucha Lock — exact-move combo seal at each stage's goal arch */
+  #lucha-lock {
+    position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
+    display: none; align-items: center; gap: 9px;
+    padding: 7px 13px; border-radius: 12px;
+    background: linear-gradient(180deg, rgba(45,24,10,0.94), rgba(20,10,4,0.94));
+    border: 1px solid rgba(253,224,71,0.55);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 10px 26px rgba(2,6,16,0.5);
+    z-index: 12; pointer-events: none;
+  }
+  #lucha-lock.active { display: flex; }
+  #lucha-lock .ll-title {
+    font-size: 9px; font-weight: 900; letter-spacing: 0.16em; color: #fcd34d;
+    text-transform: uppercase; white-space: nowrap;
+  }
+  #lucha-lock .ll-runes { display: flex; gap: 4px; }
+  #lucha-lock .ll-rune {
+    width: 24px; height: 24px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 900; line-height: 1;
+    color: #94a3b8; background: rgba(2,6,16,0.8);
+    border: 1px solid rgba(148,163,184,0.55);
+  }
+  #lucha-lock .ll-rune.next {
+    color: #fff7d6; border-color: #fdba74;
+    box-shadow: 0 0 10px rgba(251,146,60,0.75);
+    animation: llPulse 0.9s ease-in-out infinite;
+  }
+  #lucha-lock .ll-rune.done { color: #451a03; background: #fde047; border-color: #fff7d6; }
+  #lucha-lock .ll-status {
+    font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; color: #fde68a;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  @keyframes llPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+  @media (max-width: 720px) {
+    #lucha-lock { top: 118px; gap: 6px; padding: 6px 10px; }
+    #lucha-lock .ll-rune { width: 21px; height: 21px; font-size: 11px; }
+    #lucha-lock .ll-status { font-size: 8.5px; }
+  }
   .hud-right {
     display: flex; align-items: center; gap: 8px; pointer-events: auto;
   }
@@ -1161,6 +1201,13 @@
     </div>
   </div>
 
+  <!-- Lucha Lock: exact-move combo seal shown once the stage's foes are cleared -->
+  <div id="lucha-lock" aria-live="polite">
+    <span class="ll-title">LUCHA LOCK</span>
+    <div id="lucha-lock-runes" class="ll-runes"></div>
+    <span id="lucha-lock-status" class="ll-status"></span>
+  </div>
+
   <div id="touch-hint">Left Stick: Move, Glide &amp; Up = Fart-Jet Fly · Right Stick: Attack Slams Only (Down = Butt Slam) · R: Quick Retry</div>
   <div id="toast" role="status" aria-live="polite"></div>
 
@@ -1227,7 +1274,7 @@
           <div class="tut-key">RIGHT STICK<br>ATTACKS ONLY<br>(B / C / L)</div>
           <div>
             <div class="tut-name">Right Stick — Attack Moves Only</div>
-            <div class="tut-desc">Right touchscreen/controller stick is dedicated purely to fast ground-pound attacks! Flick Down (or press B / C / L) for an instant Butt Slam, and flick Left / Right / Up (or Q / E / V) for the Corkscrew, Lucha Vault and Meteora Flip slams — all unlocked from the very first stage! Tap Up / LB-LT again mid-slam to Fart-Jet it into reverse and save yourself from spikes.</div>
+            <div class="tut-desc">Right touchscreen/controller stick is dedicated purely to fast ground-pound attacks! Flick Down (or press B / C / L) for an instant Butt Slam, and flick Left / Right / Up (or Q / E / V) for the Corkscrew, Lucha Vault and Meteora Flip slams — all unlocked from the very first stage! Tap Up / LB-LT again mid-slam to Fart-Jet it into reverse and save yourself from spikes. Every stage's goal arch is sealed by a LUCHA LOCK: read the rune row and hit that exact combo — one wrong slam resets the sequence!</div>
           </div>
         </div>
         <div class="tut-row">
@@ -5262,6 +5309,50 @@
     'TRASERO DE HIERRO! You defeated El Abuelo Chingon and reclaimed your true mask!'
   ];
 
+  /* =========================================================================
+   * LUCHA LOCKS — every stage seals its goal with a fixed, exact slam combo.
+   * One wrong move resets the sequence, so the exit can't be brute-forced by
+   * spamming attacks: read the runes on the arch, then hit them in order.
+   * ========================================================================= */
+  const LUCHA_MOVES = {
+    butt:      { glyph: '▼', name: 'BUTT SLAM' },
+    corkscrew: { glyph: '◀', name: 'CORKSCREW' },
+    vault:     { glyph: '▶', name: 'LUCHA VAULT' },
+    meteora:   { glyph: '▲', name: 'METEORA' }
+  };
+  const LUCHA_LOCKS = [
+    { name: 'ROOFTOP RUNE',            seq: ['corkscrew', 'butt', 'vault'] },
+    { name: 'MOHER WIND RUNE',         seq: ['meteora', 'vault', 'corkscrew'] },
+    { name: 'BREWER\'S FOUR-COUNT',    seq: ['butt', 'corkscrew', 'vault', 'meteora'] },
+    { name: 'PADDY\'S THREE-COUNT',    seq: ['corkscrew', 'vault', 'butt'] },
+    { name: 'PAGODA RUNE',             seq: ['vault', 'meteora', 'butt', 'corkscrew'] },
+    { name: 'NEON SKYWAY RUNE',        seq: ['corkscrew', 'vault', 'meteora', 'butt', 'corkscrew'] },
+    { name: 'SUMO DOJO RUNE',          seq: ['meteora', 'butt', 'vault', 'corkscrew', 'meteora'] },
+    { name: 'YOKOZUNA\'S THREE-COUNT', seq: ['vault', 'meteora', 'butt'] },
+    { name: 'CHANDELIER RUNE',         seq: ['corkscrew', 'meteora', 'vault', 'butt', 'corkscrew'] },
+    { name: 'FOUNTAIN RUNE',           seq: ['meteora', 'corkscrew', 'vault', 'meteora', 'butt'] },
+    { name: 'PENTHOUSE RUNE',          seq: ['vault', 'butt', 'corkscrew', 'meteora', 'vault', 'butt'] },
+    { name: 'ELVIS\'S THREE-COUNT',    seq: ['meteora', 'vault', 'butt'] },
+    { name: 'PAPEL PICADO RUNE',       seq: ['butt', 'vault', 'corkscrew', 'meteora', 'butt', 'vault'] },
+    { name: 'GOLDEN MASK RUNE',        seq: ['corkscrew', 'butt', 'meteora', 'vault', 'corkscrew', 'butt'] },
+    { name: 'GRAND ARENA RUNE',        seq: ['meteora', 'vault', 'butt', 'corkscrew', 'meteora', 'vault'] },
+    { name: 'EL ABUELO\'S FOUR-COUNT', seq: ['corkscrew', 'meteora', 'vault', 'butt'] }
+  ];
+
+  function makeLuchaPuzzle(idx, isBoss) {
+    const def = LUCHA_LOCKS[idx] || LUCHA_LOCKS[0];
+    return {
+      name: def.name,
+      seq: def.seq.slice(),
+      progress: 0,
+      attempts: 0,
+      solved: false,
+      finisher: !!isBoss,
+      active: !isBoss,
+      lockUntil: 0
+    };
+  }
+
   // Deterministic-per-run PRNG: every stage build gets a fresh seed, so layouts
   // are re-rolled on every attempt while staying stable for the life of a run.
   function makeRng(seed) {
@@ -5394,6 +5485,8 @@
       };
       // Endless waves must never touch story clues, shells or cutscenes
       if (endlessWave > 0) { lvl.clue = null; lvl.shell = null; }
+      // Boss stages use a short FINISHING COMBO after the KO instead of an arch lock.
+      lvl.puzzle = endlessWave > 0 ? null : makeLuchaPuzzle(idx, true);
       return lvl;
     }
 
@@ -5872,6 +5965,8 @@
     // Final Goal Platform & Lucha Championship Arch
     addGround(cursor, curY, 420);
     lvl.goal = { x: cursor + 220, y: curY };
+    // Exact-move seal on the arch: read the runes, then slam them in order.
+    lvl.puzzle = endlessWave > 0 ? null : makeLuchaPuzzle(idx, false);
     lvl.width = cursor + 420;
     lvl.solids.push({ x: lvl.width, y: -120, w: 40, h: 840, kind: 'ground' });
 
@@ -7191,7 +7286,9 @@
       if (lvl.goal) {
         const gx = lvl.goal.x, gy = lvl.goal.y;
         const foesLeft = lvl.enemies.filter(e => !e.dead).length;
-        const locked = foesLeft > 0;
+        const pz = lvl.puzzle;
+        const comboLocked = !!(pz && !pz.solved && !pz.finisher);
+        const locked = foesLeft > 0 || comboLocked;
         const goalProp = NoirCutout.getProp('goal');
 
         // Canvas mat apron grounding the arch
@@ -7240,7 +7337,35 @@
         ctx.strokeRect(gx - 62, gy - 162, 124, 22);
         ctx.fillStyle = locked ? '#fecaca' : '#fef08a';
         ctx.font = '700 13px "Oswald", sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(locked ? `LOCKED (${foesLeft} FOE${foesLeft === 1 ? '' : 'S'})` : 'GOAL RING OPEN!', gx, gy - 146);
+        const bannerText = foesLeft > 0
+          ? `LOCKED (${foesLeft} FOE${foesLeft === 1 ? '' : 'S'})`
+          : (comboLocked ? 'LUCHA LOCK!' : 'GOAL RING OPEN!');
+        ctx.fillText(bannerText, gx, gy - 146);
+
+        // Rune row: the exact slam combo that unseals the arch
+        if (comboLocked) {
+          const seq = pz.seq, prog = pz.progress;
+          const rr = 13, gap = 6;
+          const totalW = seq.length * rr * 2 + (seq.length - 1) * gap;
+          const rowY = gy - 196;
+          let rx = gx - totalW * 0.5;
+          for (let i = 0; i < seq.length; i++) {
+            const cx = rx + i * (rr * 2 + gap) + rr;
+            const done = i < prog;
+            const next = i === prog;
+            ctx.save();
+            ctx.beginPath(); ctx.arc(cx, rowY, rr, 0, Math.PI * 2);
+            ctx.fillStyle = done ? 'rgba(253,224,71,0.95)' : (next ? 'rgba(251,146,60,0.5)' : 'rgba(6,10,18,0.82)');
+            ctx.strokeStyle = done ? '#fff7d6' : (next ? '#fdba74' : 'rgba(148,163,184,0.65)');
+            ctx.lineWidth = next ? 2.6 : 1.7;
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = done ? '#451a03' : (next ? '#fff7d6' : '#94a3b8');
+            ctx.font = '700 13px "Oswald", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(LUCHA_MOVES[seq[i]].glyph, cx, rowY + 1);
+            ctx.restore();
+          }
+        }
 
         if (locked) {
           // Iron chain + brass padlock blocking the archway
@@ -8876,6 +9001,7 @@
           this.spawnImpactRing(pcx, pcy, 72, '#c084fc', 5);
           this.spawnBurst(pcx, p.y + p.h, '#c084fc', 14, 260);
         }
+        this.registerLockMove(req);
       }
 
       // 2. Fast Arcade-Exaggerated Attack State Machine
@@ -9559,12 +9685,17 @@
       if (this.goalLockToastCooldown > 0) this.goalLockToastCooldown -= dt;
       if (lvl.goal && Math.abs((p.x + p.w * 0.5) - lvl.goal.x) < 42 && Math.abs((p.y + p.h) - lvl.goal.y) < 90) {
         const foesLeft = this.remainingEnemies();
-        if (foesLeft === 0 || (this.endless && this.endless.active)) {
+        const lockSolved = !lvl.puzzle || lvl.puzzle.solved;
+        if ((foesLeft === 0 && lockSolved) || (this.endless && this.endless.active)) {
           this.completeStage();
         } else if (!this.goalLockToastCooldown || this.goalLockToastCooldown <= 0) {
           this.goalLockToastCooldown = 1.4;
           Audio.tone(170, 0.14, 'square', 0.08, 120);
-          Input.showFeedback(`DEFEAT ${foesLeft} MORE ENEM${foesLeft === 1 ? 'Y' : 'IES'} TO EXIT!`);
+          if (foesLeft > 0) {
+            Input.showFeedback(`DEFEAT ${foesLeft} MORE ENEM${foesLeft === 1 ? 'Y' : 'IES'} TO EXIT!`);
+          } else {
+            Input.showFeedback('LUCHA LOCK SEALED — MATCH THE RUNE COMBO!');
+          }
         }
       }
 
@@ -9671,6 +9802,49 @@
       return this.lvl.enemies.filter(e => !e.dead).length;
     },
 
+    // Lucha Lock: each stage's exit is sealed by a fixed, exact slam combo.
+    // A wrong slam resets the sequence, so mashing attacks can't open the arch.
+    registerLockMove(move) {
+      const pz = this.lvl && this.lvl.puzzle;
+      if (!pz || pz.solved || !pz.active) return;
+      if (pz.lockUntil && this.time < pz.lockUntil) return;
+      if (pz.finisher) {
+        if (!(this.lvl.boss && this.lvl.boss.hp <= 0)) return;
+      } else if (this.remainingEnemies() > 0) {
+        return;
+      }
+      if (move === pz.seq[pz.progress]) {
+        pz.progress++;
+        Audio.tone(520 + pz.progress * 70, 0.09, 'triangle', 0.1, 180);
+        if (pz.progress >= pz.seq.length) {
+          pz.solved = true;
+          const gx = this.lvl.goal ? this.lvl.goal.x : this.player.x + this.player.w * 0.5;
+          const gy = this.lvl.goal ? this.lvl.goal.y - 110 : this.player.y;
+          Audio.sfxVictory();
+          this.spawnImpactRing(gx, gy, 170, '#fde047', 7);
+          this.spawnBurst(gx, gy, '#fde047', 40, 380);
+          this.spawnComicPopup(gx, gy - 24, 'LUCHA LOCK OPEN!', '#fde047', 1.3);
+          this.addScore(600, true);
+          Input.showFeedback(pz.finisher ? 'FINISHING COMBO COMPLETE!' : 'LUCHA LOCK OPEN — THE ARCH UNSEALS!');
+          if (pz.finisher) {
+            // Only clear if this exact run is still alive (a death restart replaces the puzzle object).
+            setTimeout(() => {
+              if (!this.stageCleared && this.lvl && this.lvl.puzzle === pz && pz.solved) this.completeStage();
+            }, 700);
+          }
+        } else {
+          const next = LUCHA_MOVES[pz.seq[pz.progress]];
+          Input.showFeedback(`LUCHA LOCK ${pz.progress}/${pz.seq.length} — ${next.name} NEXT!`);
+        }
+      } else {
+        pz.progress = 0;
+        pz.attempts++;
+        pz.lockUntil = this.time + 0.7;
+        Audio.tone(130, 0.16, 'square', 0.1, 90);
+        Input.showFeedback('WRONG RUNE — LUCHA LOCK RESET!');
+      }
+    },
+
     hitEnemy(e, dmg, popupWord, moveType) {
       if (e.dead) return;
       // Slam-gated foes only crack under their matching technique (counters pierce any guard)
@@ -9743,7 +9917,19 @@
         Audio.sfxVictory();
         this.spawnBurst(bcx, bcy, '#f59e0b', 48, 420);
         this.spawnImpactRing(bcx, bcy, 160, '#f59e0b', 8);
-        setTimeout(() => this.completeStage(), 900);
+        // Story bosses demand an exact FINISHING COMBO before the bell. Boss Rush
+        // and Endless keep their original instant-clear flow.
+        const pz = this.lvl.puzzle;
+        const useFinisher = !!(pz && pz.finisher && !(this.bossRush && this.bossRush.active) && !(this.endless && this.endless.active));
+        if (useFinisher) {
+          pz.active = true;
+          pz.progress = 0;
+          const runes = pz.seq.map(m => LUCHA_MOVES[m].glyph).join(' ');
+          Input.showFeedback(`BOSS DOWN — FINISHING COMBO: ${runes}`);
+          this.spawnComicPopup(bcx, bcy - 88, 'FINISH HIM!', '#fde047', 1.45);
+        } else {
+          setTimeout(() => this.completeStage(), 900);
+        }
       }
     },
 
@@ -10904,6 +11090,29 @@
         foesLabel.textContent = 'FOES';
         foesEl.textContent = foesLeft > 0 ? String(foesLeft) : 'CLEAR';
         foesWrap.classList.toggle('clear', foesLeft === 0);
+      }
+
+      // Lucha Lock — exact-move combo seal, live once the stage is clear
+      const lockEl = document.getElementById('lucha-lock');
+      if (lockEl) {
+        const pz = lvl.puzzle;
+        const lockReady = !!(pz && !pz.solved && (lvl.isBoss
+          ? (pz.finisher && pz.active && lvl.boss && lvl.boss.hp <= 0)
+          : (!pz.finisher && Game.remainingEnemies() === 0)));
+        lockEl.classList.toggle('active', lockReady);
+        if (lockReady) {
+          const runesEl = document.getElementById('lucha-lock-runes');
+          const statusEl = document.getElementById('lucha-lock-status');
+          if (runesEl) {
+            runesEl.innerHTML = pz.seq.map((m, i) =>
+              `<span class="ll-rune${i < pz.progress ? ' done' : (i === pz.progress ? ' next' : '')}">${LUCHA_MOVES[m].glyph}</span>`
+            ).join('');
+          }
+          if (statusEl) {
+            const nextMove = LUCHA_MOVES[pz.seq[Math.min(pz.progress, pz.seq.length - 1)]];
+            statusEl.textContent = `${pz.progress}/${pz.seq.length} · ${nextMove.name} NEXT`;
+          }
+        }
       }
 
       // Boss HP bar — sits in top HUD right beside Keister's health
